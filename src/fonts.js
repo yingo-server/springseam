@@ -69,15 +69,26 @@ async function registerFace(family, weight, buffer) {
  * @param {Array}  job.locals    本地字体候选（ttf/otf 优先，可被子集化）
  * @returns {Promise<'local'|'cdn'|'fallback'>}
  */
-async function resolveFamily({ family, weight, text, cssUrl, locals = [] }) {
-  // 1) 本地：子集化 + 缓存
+async function resolveFamily({ family, weight, text, cssUrl, localCss, locals = [] }) {
+  // 0) 本地切片样式（已按 unicode-range 分好，仓库自带，不发网络请求）
+  if (localCss) {
+    try {
+      await injectStylesheet(localCss, TIMEOUT.fontStylesheet);
+      const faces = await document.fonts.load(`${weight} 1em "${family}"`, text);
+      if (faces && faces.length > 0) return { source: 'local', family };
+    } catch (err) {
+      console.info('[fonts] 本地切片不可用：', family, err.message);
+    }
+  }
+
+  // 1) 本地完整字体：子集化 + 缓存
   for (const spec of locals) {
     const key = fontKey(spec.family, spec.weight, text);
     try {
       const cached = await cacheGet(key);
       if (cached) {
         await registerFace(spec.family, spec.weight, cached);
-        return 'local';
+        return { source: 'local', family: spec.family };
       }
       const full = await fetchBuffer(spec.url, TIMEOUT.fontBuffer);
       const subset = await subsetFont(full, text);
@@ -87,13 +98,13 @@ async function resolveFamily({ family, weight, text, cssUrl, locals = [] }) {
           await registerFace(spec.family, spec.weight, subset);
           await cachePut(key, subset);
           console.info(`[fonts] ${spec.family} 子集化 ${(full.byteLength / 1024) | 0}KB → ${(subset.byteLength / 1024) | 0}KB`);
-          return 'local';
+          return { source: 'local', family: spec.family };
         } catch (err) {
           console.info(`[fonts] ${spec.family} 子集不可用，改用完整字体：${err.message}`);
         }
       }
       await registerFace(spec.family, spec.weight, full);
-      return 'local';
+      return { source: 'local', family: spec.family };
     } catch (_) { /* 这个文件没有，试下一个 */ }
   }
 
@@ -108,14 +119,28 @@ async function resolveFamily({ family, weight, text, cssUrl, locals = [] }) {
       );
       if (faces && faces.length > 0) {
         await withTimeout(document.fonts.ready, TIMEOUT.fontStylesheet, 'fonts.ready');
-        return 'cdn';
+        return { source: 'cdn', family };
       }
     } catch (err) {
       console.info('[fonts] CDN 不可用：', family, err.message);
     }
   }
 
-  return 'fallback';
+  return { source: 'fallback', family: null };
+}
+
+const STACK = {
+  title: ['PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'sans-serif'],
+  sub: ['SimSun', 'Noto Serif SC', 'serif'],
+};
+
+/** 把真正加载到的字族放到栈首，其余做兜底 */
+function applyStack(varName, chosen, fallbacks) {
+  if (!chosen) return;
+  const list = [chosen, ...fallbacks.filter((f) => f !== chosen)]
+    .map((f) => (/[\u4e00-\u9fa5]/.test(f) || f.includes(' ') ? `"${f}"` : f))
+    .join(',');
+  document.documentElement.style.setProperty(varName, list);
 }
 
 /**
@@ -132,6 +157,7 @@ export async function loadTypography(text) {
       weight: '900',
       text: titleChars,
       cssUrl: CDN.titleFont,
+      localCss: LOCAL.css,
       locals: LOCAL.titleFonts,
       isTitle: true,
     }),
@@ -140,12 +166,15 @@ export async function loadTypography(text) {
       weight: '400',
       text: subChars,
       cssUrl: CDN.subtitleFont,
+      localCss: LOCAL.css,
       locals: LOCAL.subtitleFonts,
     }),
   ]);
 
-  root.dataset.titleSource = title;
-  root.dataset.subSource = sub;
-  console.info(`[fonts] 主标题=${title} 副标题=${sub}`);
+  root.dataset.titleSource = title.source;
+  root.dataset.subSource = sub.source;
+  applyStack('--font-title', title.family, STACK.title);
+  applyStack('--font-sub', sub.family, STACK.sub);
+  console.info(`[fonts] 主标题=${title.source}/${title.family} 副标题=${sub.source}/${sub.family}`);
   return { title, sub };
 }

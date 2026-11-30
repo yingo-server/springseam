@@ -3,7 +3,7 @@
  * 注意：元素尺寸变化（而非窗口）才能覆盖移动端旋转屏 + 地址栏收缩。
  */
 
-import { CDN, LOCAL, TIMEOUT } from './config.js?v=20261130222904';
+import { CDN, LOCAL, TIMEOUT } from './config.js?v=20261130223323';
 
 function withTimeout(promise, ms, label) {
   return new Promise((resolve, reject) => {

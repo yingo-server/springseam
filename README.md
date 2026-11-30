@@ -46,11 +46,17 @@ yanzhe-wenzhe-poster/
 │   ├── resize.js         # 尺寸监听：原生 RO → CDN polyfill → 本地 → window.resize
 │   └── main.js           # 装配 + rAF 循环 + 降级开关
 ├── tools/
-│   └── make-paper.py     # 生成可平铺的纸纹贴图（改完重跑即可）
+│   ├── make-paper.py     # 生成纸纹贴图
+│   ├── make-ink.py       # 生成墨量贴图（文字 mask）
+│   └── fetch-fonts.py    # 把 Google Fonts 切片抓到本地（改文案后重跑）
 └── vendor/
-    ├── fonts/            # 完整字体落盘位（ttf/otf 会被子集化）
+    ├── fonts/
+    │   ├── noto.css      # 只含当前文案用到的 unicode-range 分片
+    │   ├── slices/       # 20 个 woff2，约 700KB
+    │   └── (可选) 完整 ttf/otf，会被子集化
     ├── hb-subset.wasm    # 子集器（本地副本，断网也能裁）
     ├── paper.png         # 纸纹：云斑 + 纤维 + 齿面颗粒
+    ├── ink.png           # 墨量浓淡，当文字 mask
     └── resize-observer-polyfill.js
 ```
 
@@ -83,7 +89,7 @@ __poster.fontTools.cacheClear() // 清空子集缓存
 __poster.reloadFonts({ blackOnWhite:'…', whiteOnBlack:'…', subtitle:'…' })
 ```
 
-放字体：`vendor/fonts/PangMenZhengDao.ttf`、`HanYiBaoSongJian.ttf`（见该目录 README）。
+放字体有两种：把 `PangMenZhengDao.ttf` / `HanYiBaoSongJian.ttf` 丢进 `vendor/fonts/`（走 wasm 子集化），或者重跑 `tools/fetch-fonts.py` 拉一份 Noto 切片。
 
 ---
 
@@ -142,12 +148,14 @@ cd yanzhe-wenzhe-poster && python3 -m http.server 8765    # → http://localhost
 
 ## 回退链
 
-| 资源 | 1️⃣ CDN | 2️⃣ 本地 vendor | 3️⃣ 兜底 |
+仓库自包含，断网直接开。CDN 只作兜底：
+
+| 资源 | 1️⃣ 本地（默认） | 2️⃣ 本地完整字体 | 3️⃣ 兜底 |
 |---|---|---|---|
-| 主标题字体 | Google Fonts `Noto Sans SC 900` | `vendor/fonts/PangMenZhengDao.ttf/.woff2` | `PingFang SC / 微软雅黑` |
-| 副标题字体 | Google Fonts `Noto Serif SC 400` | `vendor/fonts/HanYiBaoSongJian.ttf/.woff2` | `SimSun / serif` |
-| 子集器 wasm | jsDelivr `harfbuzzjs/hb-subset.wasm` | `vendor/hb-subset.wasm` | 跳过裁剪，用完整字体 |
-| 尺寸监听 | jsDelivr `resize-observer-polyfill` | 本地同名 ESM | `window.resize` |
+| 主标题字体 | `vendor/fonts/noto.css` + slices | `vendor/fonts/PangMenZhengDao.ttf/.woff2` | Google Fonts → `PingFang SC / 微软雅黑` |
+| 副标题字体 | 同上 | `vendor/fonts/HanYiBaoSongJian.ttf/.woff2` | Google Fonts → `SimSun / serif` |
+| 子集器 wasm | `vendor/hb-subset.wasm` | — | jsDelivr `harfbuzzjs`，再不行跳过裁剪 |
+| 尺寸监听 | `vendor/resize-observer-polyfill.js` | — | jsDelivr 同名 ESM → `window.resize` |
 
 每跳都有超时；字体只改 `font-family` 优先级，不动字号行高，切换不会造成布局位移。
 

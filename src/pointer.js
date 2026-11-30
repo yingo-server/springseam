@@ -4,8 +4,8 @@
  * requestAnimationFrame 合并事件，每帧最多回调一次。
  */
 
-import { wrapDelta } from './geometry.js?v=20261130222904';
-import { CENTER_DEAD_ZONE } from './config.js?v=20261130222904';
+import { wrapDelta } from './geometry.js?v=20261130223323';
+import { CENTER_DEAD_ZONE } from './config.js?v=20261130223323';
 
 export function createRotator({ element, onDrag, onRelease, onStart }) {
   let dragging = false;

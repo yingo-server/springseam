@@ -48,6 +48,8 @@ export const CDN = {
 /** 本地 vendor（第二优先级，断网可用）
  *  ttf/otf 会先被子集化再缓存；woff2 直接整包用（浏览器会自己按字节缓存） */
 export const LOCAL = {
+  // 本地字体切片样式（tools/fetch-fonts.py 生成，只含当前文案用到的字）
+  css: './vendor/fonts/noto.css',
   titleFonts: [
     { family: '庞门正道标题体', weight: '900', url: './vendor/fonts/PangMenZhengDao.ttf' },
     { family: '庞门正道标题体', weight: '900', url: './vendor/fonts/PangMenZhengDao.woff2' },

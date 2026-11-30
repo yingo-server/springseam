@@ -72,7 +72,7 @@ body{display:flex;align-items:center;justify-content:center}
 /* 纸感颗粒：贴在白区内部，跟着裁剪走，不用混合模式 */
 #layer-white::after{
   content:"";position:absolute;inset:0;pointer-events:none;
-  background-image:url("./vendor/paper.png?v=20261130222904");
+  background-image:url("./vendor/paper.png?v=20261130223323");
   background-size:620px 620px;
   opacity:.7;
 }
@@ -95,8 +95,8 @@ body{display:flex;align-items:center;justify-content:center}
 
 /* 墨量采样：用 ink.png 的浓淡当 mask，字不是"贴"上去的，是渗进纸里的 */
 .title,.subtitle{
-  -webkit-mask-image:url("./vendor/ink.png?v=20261130222904");
-  mask-image:url("./vendor/ink.png?v=20261130222904");
+  -webkit-mask-image:url("./vendor/ink.png?v=20261130223323");
+  mask-image:url("./vendor/ink.png?v=20261130223323");
   -webkit-mask-size:760px 760px;
   mask-size:760px 760px;
   -webkit-mask-repeat:repeat;
@@ -156,6 +156,6 @@ html.fx-off #divider{box-shadow:none}
 
 <main id="poster" role="img" aria-label="双相 · 言者无罪，闻者足戒"></main>
 
-<script type="module" src="./src/main.js?v=20261130222904"></script>
+<script type="module" src="./src/main.js?v=20261130223323"></script>
 </body>
 </html>
