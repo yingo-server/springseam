@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-Hans" data-title-source="pending" data-sub-source="pending">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<title>双相：言者无罪 / 闻者足戒</title>
+
+<style>
+/* 字体由 src/fonts.js 在运行时注册：本地完整字体 → 子集化 → 缓存 → FontFace，
+   失败则回退 CDN（Google Fonts 按 unicode-range 切片），再失败用系统栈。 */
+
+/* ==========================================================================
+   2. 双色令牌
+   ========================================================================== */
+:root{
+  --ink:#000000;
+  --paper:#ffffff;
+
+  --angle:60deg;
+  --ox:0px;
+  --oy:0px;
+  --line-length:200vmax;
+
+  --font-title:"庞门正道标题体","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --font-sub:"汉仪报宋简","SimSun","Noto Serif SC",serif;
+}
+:root[data-title-source="cdn"]{--font-title:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif}
+:root[data-title-source="local"]{--font-title:"庞门正道标题体","PingFang SC","Microsoft YaHei",sans-serif}
+:root[data-sub-source="cdn"]{--font-sub:"Noto Serif SC","SimSun",serif}
+:root[data-sub-source="local"]{--font-sub:"汉仪报宋简","SimSun",serif}
+
+/* ==========================================================================
+   3. 骨架
+   ========================================================================== */
+html,body{height:100%;margin:0;background:var(--ink);overflow:hidden}
+body{display:flex;align-items:center;justify-content:center}
+
+#poster{
+  position:relative;
+  width:100%;
+  max-width:1920px;
+  aspect-ratio:16/9;
+  overflow:hidden;
+  background:var(--ink);
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+  cursor:grab;
+  isolation:isolate;
+}
+#poster:active{cursor:grabbing}
+@supports not (aspect-ratio:16/9){#poster{height:56.25vw}}
+
+/* 边缘内阴影：像纸压在玻璃下，给平面一点纵深（静态，只合成一次） */
+#poster::after{
+  content:"";position:absolute;inset:0;z-index:8;pointer-events:none;
+  box-shadow:inset 0 0 2.2vw rgba(0,0,0,.18);
+}
+
+/* ==========================================================================
+   4. 层级：bg-black(1) < layer-white(2) < text-black(3) < text-white(4) < divider(5)
+   ========================================================================== */
+#poster .layer{position:absolute;inset:0;contain:paint}
+
+#bg-black{background:var(--ink);z-index:1}
+
+#layer-white{background:var(--paper);z-index:2;will-change:clip-path}
+
+/* 纸感颗粒：贴在白区内部，跟着裁剪走，不用混合模式 */
+#layer-white::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:url("./vendor/paper.png?v=20261130222904");
+  background-size:620px 620px;
+  opacity:.7;
+}
+
+#text-black,#text-white{
+  display:flex;align-items:center;justify-content:center;
+  z-index:3;will-change:clip-path;
+}
+#text-white{z-index:4}
+
+.title{
+  font-family:var(--font-title);
+  font-weight:900;
+  font-size:clamp(2.4rem,7vw,6rem);
+  line-height:1;
+  letter-spacing:.05em;
+  white-space:nowrap;
+  text-align:center;
+}
+
+/* 墨量采样：用 ink.png 的浓淡当 mask，字不是"贴"上去的，是渗进纸里的 */
+.title,.subtitle{
+  -webkit-mask-image:url("./vendor/ink.png?v=20261130222904");
+  mask-image:url("./vendor/ink.png?v=20261130222904");
+  -webkit-mask-size:760px 760px;
+  mask-size:760px 760px;
+  -webkit-mask-repeat:repeat;
+  mask-repeat:repeat;
+}
+
+/* 黑墨压进白纸：极轻的白描边做刃口反光，微投影让字往下"陷" */
+#text-black .title,#text-black .subtitle{
+  color:var(--ink);
+  opacity:.965;
+  -webkit-text-stroke:.3px rgba(255,255,255,.12);
+  text-shadow:0 1px 1px rgba(0,0,0,.14);
+}
+/* 白墨在黑底上：反过来，暗描边 + 向下压的暗影 */
+#text-white .title,#text-white .subtitle{
+  color:var(--paper);
+  opacity:.96;
+  text-shadow:0 1px 2px rgba(0,0,0,.45);
+}
+
+.subtitle{
+  position:absolute;left:0;right:0;bottom:6%;
+  text-align:center;
+  font-family:var(--font-sub);
+  font-weight:400;
+  font-size:clamp(0.85rem,1.9vw,1.6rem);
+  letter-spacing:.15em;
+  line-height:1;
+  white-space:nowrap;
+}
+#text-black .subtitle{color:var(--ink)}
+#text-white .subtitle{color:var(--paper)}
+
+/* 分割：没有线，只有一道落在纸上的折痕阴影 */
+#divider{
+  position:absolute;left:50%;top:50%;
+  width:var(--line-length);
+  height:1px;
+  background:transparent;
+  transform:translate(-50%,-50%) translate(var(--ox),var(--oy)) rotate(var(--angle));
+  transform-origin:center center;
+  will-change:transform;
+  z-index:5;
+  pointer-events:none;
+  box-shadow:
+    0 0 5px rgba(0,0,0,.5),
+    0 2px 18px rgba(0,0,0,.25);
+}
+
+/* 降级：?fx=off —— 关掉颗粒与折痕，回到纯平双色 */
+html.fx-off #layer-white::after,
+html.fx-off #poster::after{display:none!important}
+html.fx-off #divider{box-shadow:none}
+</style>
+</head>
+<body>
+
+<main id="poster" role="img" aria-label="双相 · 言者无罪，闻者足戒"></main>
+
+<script type="module" src="./src/main.js?v=20261130222904"></script>
+</body>
+</html>
