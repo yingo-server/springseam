@@ -67,21 +67,44 @@ body{display:flex;align-items:center;justify-content:center}
 
 #bg-black{background:var(--ink);z-index:1}
 
-#layer-white{background:var(--paper);z-index:2;will-change:clip-path}
+/* 白区：暖白纸 */
+#layer-white{
+  z-index:2;will-change:clip-path;
+  background-color:#fbf9f3;
+}
+
+/* 晨光：一扇窗投在纸上的光斑（vendor/window.svg：平行四边形 + 窗棂 + 柔边）。
+   它长在白区里，被分割线裁住 —— 光落不到黑区。 */
+#layer-white::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:url("./vendor/window.png?v=20261130225107");
+  background-size:100% 100%;
+  background-repeat:no-repeat;
+  opacity:.95;
+}
 
 /* 纸感颗粒：贴在白区内部，跟着裁剪走，不用混合模式 */
 #layer-white::after{
   content:"";position:absolute;inset:0;pointer-events:none;
-  background-image:url("./vendor/paper.png?v=20261130223323");
-  background-size:620px 620px;
-  opacity:.7;
+  background-image:url("./vendor/paper.png?v=20261130225107");
+  background-size:512px 512px;
+  opacity:.5;
 }
 
 #text-black,#text-white{
   display:flex;align-items:center;justify-content:center;
   z-index:3;will-change:clip-path;
 }
-#text-white{z-index:4}
+/* 黑区：光不落在上面，只余一层冷调；越往右下越黑 = 虚空 */
+#text-white{
+  z-index:4;
+  background-image:
+    radial-gradient(135% 150% at 100% 0%,
+      rgba(118,152,206,.13) 0%,
+      rgba(88,116,168,.06) 38%,
+      rgba(0,0,0,0) 72%),
+    linear-gradient(155deg, rgba(10,14,22,.55) 0%, rgba(0,0,0,0) 45%);
+}
 
 .title{
   font-family:var(--font-title);
@@ -95,8 +118,8 @@ body{display:flex;align-items:center;justify-content:center}
 
 /* 墨量采样：用 ink.png 的浓淡当 mask，字不是"贴"上去的，是渗进纸里的 */
 .title,.subtitle{
-  -webkit-mask-image:url("./vendor/ink.png?v=20261130223323");
-  mask-image:url("./vendor/ink.png?v=20261130223323");
+  -webkit-mask-image:url("./vendor/ink.png?v=20261130225107");
+  mask-image:url("./vendor/ink.png?v=20261130225107");
   -webkit-mask-size:760px 760px;
   mask-size:760px 760px;
   -webkit-mask-repeat:repeat;
@@ -127,8 +150,8 @@ body{display:flex;align-items:center;justify-content:center}
   line-height:1;
   white-space:nowrap;
 }
-#text-black .subtitle{color:var(--ink)}
-#text-white .subtitle{color:var(--paper)}
+#text-black .subtitle{color:#161310}
+#text-white .subtitle{color:#dde6f5}
 
 /* 分割：没有线，只有一道落在纸上的折痕阴影 */
 #divider{
@@ -156,6 +179,6 @@ html.fx-off #divider{box-shadow:none}
 
 <main id="poster" role="img" aria-label="双相 · 言者无罪，闻者足戒"></main>
 
-<script type="module" src="./src/main.js?v=20261130223323"></script>
+<script type="module" src="./src/main.js?v=20261130225107"></script>
 </body>
 </html>

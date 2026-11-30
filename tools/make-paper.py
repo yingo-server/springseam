@@ -1,81 +1,96 @@
-"""生成可平铺的纸纹贴图：低频纸浆云斑 + 中频纤维 + 高频齿面颗粒。
-输出 RGBA：RGB 为亮度（实际只用 alpha），alpha 越大越"脏"，叠在纯白上就是纸。
+"""纸纹贴图：先造一张"高度图"，再按一个方向的光做一遍明暗，最后压成 alpha。
+
+为什么不是直接刷噪点：噪点只是亮度随机，看起来像电视雪花；纸的颗粒是起伏，
+有坡面就有明暗，才有"能摸到"的质感。所以这里真正生成的是 height field，
+alpha 由 height 的梯度算出来。
+
+输出 vendor/paper.png（1024×1024，可平铺）。
 """
 import numpy as np
-from PIL import Image, ImageFilter
-import random
+from PIL import Image, ImageDraw, ImageFilter
 
-random.seed(11)
 rng = np.random.default_rng(20261130)
+S = 1024  # 贴图边长
 
-S = 640  # 贴图边长
 
-
-def periodic_noise(size, cells):
-    """在 cells×cells 的低分辨率随机场上做双线性上采样，边界环绕 → 可无缝平铺"""
-    g = rng.random((cells, cells))
-    # 行/列各扩一格用于环绕插值
-    yy = np.linspace(0, cells, size, endpoint=False)
-    xx = np.linspace(0, cells, size, endpoint=False)
-    y0 = np.floor(yy).astype(int) % cells
-    x0 = np.floor(xx).astype(int) % cells
-    y1 = (y0 + 1) % cells
-    x1 = (x0 + 1) % cells
-    fy = (yy - np.floor(yy))[:, None]
-    fx = (xx - np.floor(xx))[None, :]
-    # 平滑插值权重（避免插值网格感）
-    fy = fy * fy * (3 - 2 * fy)
-    fx = fx * fx * (3 - 2 * fx)
-
-    top = g[np.ix_(y0, x0)] * (1 - fx) + g[np.ix_(y0, x1)] * fx
-    bot = g[np.ix_(y1, x0)] * (1 - fx) + g[np.ix_(y1, x1)] * fx
+def periodic_noise(size, cells, seed_shift=0):
+    """cells×cells 随机场双线性平滑上采样，边界环绕 → 可无缝平铺"""
+    g = np.random.default_rng(20261130 + seed_shift).random((cells, cells))
+    pos = np.linspace(0, cells, size, endpoint=False)
+    i0 = np.floor(pos).astype(int) % cells
+    i1 = (i0 + 1) % cells
+    f = pos - np.floor(pos)
+    f = f * f * (3 - 2 * f)
+    fy, fx = f[:, None], f[None, :]
+    top = g[np.ix_(i0, i0)] * (1 - fx) + g[np.ix_(i0, i1)] * fx
+    bot = g[np.ix_(i1, i0)] * (1 - fx) + g[np.ix_(i1, i1)] * fx
     return top * (1 - fy) + bot * fy
 
 
-# 1. 纸浆云斑（低频，多倍频）
-mottle = (
-    periodic_noise(S, 3) * 0.55
-    + periodic_noise(S, 6) * 0.28
-    + periodic_noise(S, 14) * 0.17
-)
-mottle = (mottle - mottle.min()) / (mottle.max() - mottle.min())
+# ---------------------------------------------------------------- 高度图
+# 1) 纸幅起伏（很大很轻）：像纸从机器里出来时的不平整
+waviness = periodic_noise(S, 2) * 0.55 + periodic_noise(S, 5, 1) * 0.45
 
-# 2. 中频纤维：短弧线
-fib = Image.new("L", (S, S), 0)
-from PIL import ImageDraw
+# 2) 纸浆云斑（中等）：厚薄不匀
+cloud = sum(w * periodic_noise(S, c, 10 + i) for i, (c, w) in enumerate(
+    [(8, 0.42), (16, 0.28), (32, 0.18), (64, 0.12)]))
+
+# 3) 齿面（高频）：真正挨着手的那层
+tooth = sum(w * periodic_noise(S, c, 30 + i) for i, (c, w) in enumerate(
+    [(128, 0.34), (256, 0.30), (512, 0.22), (1024, 0.14)]))
+
+# 4) 纤维：弯的细条，有的凸起有的下陷
+fib = Image.new("L", (S, S), 128)
 d = ImageDraw.Draw(fib)
-for _ in range(1400):
-    x, y = random.uniform(0, S), random.uniform(0, S)
-    ang = random.uniform(0, np.pi)
-    ln = random.uniform(3, 16)
-    x2, y2 = x + np.cos(ang) * ln, y + np.sin(ang) * ln
-    v = random.randint(10, 55)
-    d.line([(x, y), (x2, y2)], fill=v, width=1)
-    # 横向缠绕，保证平铺无缝
-    if x2 < 0 or x2 > S or y2 < 0 or y2 > S:
-        d.line([(x - S, y), (x2 - S, y2)], fill=v, width=1)
-        d.line([(x, y - S), (x2, y2 - S)], fill=v, width=1)
-fib = fib.filter(ImageFilter.GaussianBlur(0.6))
-fibn = np.asarray(fib, dtype=np.float32) / 255.0
+for _ in range(2600):
+    x, y = rng.uniform(0, S), rng.uniform(0, S)
+    ang = rng.uniform(0, 2 * np.pi)
+    ln = rng.gamma(2.0, 9.0) + 4          # 长度长尾，偶尔很长
+    curl = rng.normal(0, 0.25)
+    pts = [(x, y)]
+    for i in range(int(ln)):
+        ang += curl * 0.12
+        x += np.cos(ang)
+        y += np.sin(ang)
+        pts.append((x, y))
+    v = int(rng.choice([70, 190], p=[0.55, 0.45]))   # 多数是谷，少数是脊
+    d.line(pts, fill=v, width=1 + (rng.random() < 0.3))
+fib = fib.filter(ImageFilter.GaussianBlur(0.9))
+fibn = (np.asarray(fib, dtype=np.float32) - 128.0) / 128.0
 
-# 3. 高频齿面颗粒
-grain = rng.normal(0.5, 0.16, (S, S)).clip(0, 1)
+height = (
+    waviness * 0.55
+    + cloud * 0.75
+    + tooth * 1.0
+    + fibn * 0.5
+)
 
-# 4. 合成：细齿为主，云斑只做极轻的底噪
-#    纸的观感 = 大量高频齿 + 一点点纤维 + 很不明显的厚薄差
-mix = 0.18 * mottle + 0.22 * np.clip(fibn * 2.2, 0, 1) + 0.60 * grain
-mix = (mix - mix.min()) / (mix.max() - mix.min())
+# ---------------------------------------------------------------- 打光
+# 先做大尺度的高度（纸幅起伏 + 云斑），再把细节做高通：只给"齿"打光，
+# 避免整片看起来像抹灰。真实纸就是细齿 + 很淡的大块厚薄差。
+h_norm = (height - height.min()) / (height.max() - height.min())
+h8 = Image.fromarray((h_norm * 255).astype(np.uint8), "L")
+h_blur = np.asarray(h8.filter(ImageFilter.GaussianBlur(6)), dtype=np.float32) / 255.0
+detail = h_norm - h_blur
 
-dark = (1 - mix) ** 2
+gy, gx = np.gradient(detail)
+Lx, Ly = 0.66, -0.75               # 光从右上角来：入射线 45°，掠射 40°
+relief = (gx * Lx + gy * Ly) * 42.0
 
-alpha = (dark * 168).astype(np.uint8)
+shade = np.clip(-relief, 0, 1) ** 1.0      # 只压暗背光面
+body = np.clip(0.5 - h_blur, 0, 1) * 0.16  # 大块厚薄，很淡
+
+alpha = np.clip((shade * 0.55 + body) * 255, 0, 255).astype(np.uint8)
 
 rgba = np.zeros((S, S, 4), dtype=np.uint8)
-rgba[..., 0] = 60
-rgba[..., 1] = 58
-rgba[..., 2] = 55
+# 暖纸：偏黄一点点，白区才不"冷塑料"
+rgba[..., 0] = 62
+rgba[..., 1] = 52
+rgba[..., 2] = 38
 rgba[..., 3] = alpha
 
-img = Image.fromarray(rgba, "RGBA").filter(ImageFilter.GaussianBlur(0.45))
+img = Image.fromarray(rgba, "RGBA").filter(ImageFilter.GaussianBlur(0.3))
 img.save("/var/minis/workspace/yanzhe-wenzhe-poster/vendor/paper.png", optimize=True)
-print("saved", img.size, "alpha mean", alpha.mean().round(1), "p95", np.percentile(alpha, 95).round(1), "max", alpha.max())
+print("paper.png", img.size, "alpha mean/p90/p99/max",
+      int(alpha.mean()), int(np.percentile(alpha, 90)),
+      int(np.percentile(alpha, 99)), int(alpha.max()))

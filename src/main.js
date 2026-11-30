@@ -6,14 +6,14 @@
  * 松手：角度按指数摩擦滑行（不回弹），轴心弹簧摆回中心。
  */
 
-import { TEXT, INITIAL_ANGLE, PHYSICS } from './config.js?v=20261130223323';
-import { createScene } from './scene.js?v=20261130223323';
-import { createRotator } from './pointer.js?v=20261130223323';
-import { createSystem } from './physics.js?v=20261130223323';
-import { observeSize } from './resize.js?v=20261130223323';
-import { loadTypography } from './fonts.js?v=20261130223323';
-import { subsetFont, loadSubsetter } from './fontsubset.js?v=20261130223323';
-import { cacheClear } from './fontcache.js?v=20261130223323';
+import { TEXT, INITIAL_ANGLE, PHYSICS } from './config.js?v=20261130225107';
+import { createScene } from './scene.js?v=20261130225107';
+import { createRotator } from './pointer.js?v=20261130225107';
+import { createSystem } from './physics.js?v=20261130225107';
+import { observeSize } from './resize.js?v=20261130225107';
+import { loadTypography } from './fonts.js?v=20261130225107';
+import { subsetFont, loadSubsetter } from './fontsubset.js?v=20261130225107';
+import { cacheClear } from './fontcache.js?v=20261130225107';
 
 const poster = document.getElementById('poster');
 if (!poster) throw new Error('#poster 缺失');

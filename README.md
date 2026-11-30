@@ -46,8 +46,9 @@ yanzhe-wenzhe-poster/
 │   ├── resize.js         # 尺寸监听：原生 RO → CDN polyfill → 本地 → window.resize
 │   └── main.js           # 装配 + rAF 循环 + 降级开关
 ├── tools/
-│   ├── make-paper.py     # 生成纸纹贴图
-│   ├── make-ink.py       # 生成墨量贴图（文字 mask）
+│   ├── make-paper.py     # 纸纹：高度图 + 右上来光打阴影
+│   ├── make-ink.py       # 墨量贴图（文字 mask）
+│   ├── make-light.py     # 晨光：平行四边形窗格光斑
 │   └── fetch-fonts.py    # 把 Google Fonts 切片抓到本地（改文案后重跑）
 └── vendor/
     ├── fonts/
@@ -55,7 +56,8 @@ yanzhe-wenzhe-poster/
     │   ├── slices/       # 20 个 woff2，约 700KB
     │   └── (可选) 完整 ttf/otf，会被子集化
     ├── hb-subset.wasm    # 子集器（本地副本，断网也能裁）
-    ├── paper.png         # 纸纹：云斑 + 纤维 + 齿面颗粒
+    ├── paper.png         # 纸纹：高度图打光后的明暗
+    ├── window.png        # 晨光光斑（平行四边形 + 窗棂）
     ├── ink.png           # 墨量浓淡，当文字 mask
     └── resize-observer-polyfill.js
 ```
@@ -115,6 +117,21 @@ python3 tools/make-paper.py          # 重新生成贴图
 ```
 
 粘贴在白区内部（`#layer-white::after`），跟着裁剪走，黑区保持纯 `#000`，不会和上下留边出现色差断缝。
+
+---
+
+## 光
+
+一盏假设的窗在右上角，入射线 45°、掠射 40°。
+
+- **纸面**：`paper.png` 不是噪点，是先造 height field 再按右上来光打一遍明暗
+  （高通之后只给细齿打光，避免整片像抹灰）。
+- **光斑**：`window.png`，一块斜的平行四边形 + 两竖一横窗棂 + 四边框，高斯模糊当投影边。
+  它长在白区内部，被分割线裁住，光落不到黑区。
+- **暖冷**：白区是暖白纸（`#fbf9f3` + 晨光贴图），黑区只留一层冷调径向渐变，
+  越往右下越黑；白字用冷白 `#e9f0fb`，黑字用暖黑 `#0b0906`。
+- **为什么是 PNG 不是 SVG**：带 `filter`/`mask` 的 SVG 当 `background-image`，
+  在部分 WebKit 内核里会整层画白（实测这台设备直接白屏）。离线渲成 PNG 最稳。
 
 ---
 
